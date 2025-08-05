@@ -62,10 +62,10 @@ List of participants:
 ### Run First:
 
 ```matlab
-C:\Users\Asus\Desktop\40Hz_young\raw_code\badChannelsAssignment.m
-C:\Users\Asus\Desktop\40Hz_young\raw_code\referencesAssignment.m
-C:\Users\Asus\Desktop\40Hz_young\raw_code\controlEpoch.m
-C:\Users\Asus\Desktop\40Hz_young\raw_code\resetEvents.m
+C:\Users\Asus\Desktop\40Hz_young\code\badChannelsAssignment.m
+C:\Users\Asus\Desktop\40Hz_young\code\referencesAssignment.m
+C:\Users\Asus\Desktop\40Hz_young\code\controlEpoch.m
+C:\Users\Asus\Desktop\40Hz_young\code\resetEvents.m
 ```
 
 ---
