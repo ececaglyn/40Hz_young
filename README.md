@@ -1,169 +1,63 @@
+# 40 Hz Young: EEG functional connectivity during 40 Hz visual stimulation
 
-# EEG Preprocessing Workflow
+Analysis code for a study of EEG functional connectivity during 40 Hz rhythmic visual stimulation (gamma entrainment using sensory stimulation, GENUS) under different cognitive loads.
 
-## Folder Descriptions
+**Research question:** How does cognitive load (no task, mental counting, visual oddball) modulate 40 Hz (38–42 Hz) functional connectivity during regular 40 Hz flicker, compared with irregular 30–50 Hz flicker and with no flicker?
 
-### `CleanData`
+Author: Ece Çağlayan (Graduate School of Informatics, Middle East Technical University). Data were recorded at KU Leuven (Laboratory for Neuro- and Psychophysiology) under ethics approval UZ/KU Leuven S62547. **No participant data are included in this repository.**
 
-* Contains the data with **bad blocks removed**.
-* Generated using the script: `code/autoEEG_loop.m`.
-* **To re-run**: Place raw data in `Data (old)` and `newData` folders.
+## History of this repository
 
-### `ICAData`
+| Date | Content |
+|---|---|
+| Jan 2025 | Repository created |
+| Aug 2025 | Preprocessing scripts and connectivity functions (`compute_connectivity.m`, `compute_connectivity_epochs.m`: PLV, PLI, PCC) |
+| Dec 2026 | Revised preprocessing pipeline (Stage 1 and Stage 2, below); participant codes anonymised |
 
-* Contains data **after ICA** was applied.
-* Generated using the script: `code/autoEEG_loop_ICA.m`.
-* Note: **Bad channels were removed** and may need interpolation.
+## Participants and conditions
 
-### Re-referencing / Interpolation
+Participants are identified by anonymous codes **S01–S20**. The key linking codes to recording files is kept locally and is not part of this repository.
 
-* Use script: `code/autoEEG_loop_Filters.m`.
+- **Old protocol (S01–S12):** one continuous 300 s flicker block per condition.
+- **New protocol (S13–S20):** two 150 s flicker blocks per condition, separated by about 60 s, plus a resting-state recording.
 
----
+| Condition | Flicker | Task |
+|---|---|---|
+| Regular_Notask | 40 Hz | none |
+| Regular_Counting | 40 Hz | mental counting |
+| Regular_Oddball | 40 Hz | visual oddball |
+| Irregular_Notask | 30–50 Hz | none |
+| Irregular_Oddball | 30–50 Hz | visual oddball |
+| Noflicker_Oddball | none | visual oddball |
+| RS | none | resting state (new protocol only) |
 
-## Subject and Task Information
+## Preprocessing pipeline
 
-### Subjects
+### Stage 1: `code/Step1_preprocessing.m` (local, EEGLAB)
 
-Loaded from `subjects_badChannel_new.mat`.
+1. Load raw Curry data; keep the 62 scalp channels; standard 10-5 channel locations.
+2. Correct a documented cable swap in one participant.
+3. High-pass filter at 0.5 Hz.
+4. Line-noise removal with `cleanline` (50 Hz); an additional 47–53 Hz notch only if the residual 50 Hz peak exceeds 3 dB.
+5. Crop to the flicker blocks (onsets from the recording triggers). No-flicker oddball: 60–360 s, or the last 300 s if the recording is shorter than 360 s.
+6. Remove bad channels (decided per participant from automatic detection and visual review, `code/detectBadChannels.m`, `code/applyBadChannelDecisions.m`).
+7. Artifact Subspace Reconstruction (`clean_rawdata`, BurstCriterion 30, channel criterion off).
+8. Save to `CleanData_Final/<participant>/<condition>.mat` with the original channel locations and a log of all steps.
 
-List of participants:
+### Stage 2: `code/autoEEG_loop_ICA_Truba_allSub.m` (HPC cluster)
 
-```
-{'AF', 'AL', 'BW', 'EK', 'MF', 'EC', 'EM', 'QS', 'BD', 'AB', 'AA', 'AM', 'TM'}
-```
+1. ICA (`runica`, extended, PCA to data rank) on a 1 Hz high-passed copy.
+2. ICLabel; remove components labelled Muscle, Eye, Line Noise or Channel Noise with probability ≥ 0.9.
+3. Spherical interpolation of the removed bad channels.
+4. Re-reference to the common average.
 
-* First five subjects (`AF`, `AL`, `BW`, `EK`, `MF`) are from the **oldData** group.
-* Remaining subjects are from the **newData** group.
+### Connectivity (planned)
 
-### Task Names
+- Debiased weighted phase lag index (dbWPLI, Vinck et al., 2011) at 38–42 Hz; alpha (8–12 Hz) as control band.
+- Non-overlapping 2 s epochs, equal number of epochs per participant and condition; 6 s epochs as sensitivity analysis.
+- Common average reference for the main analysis; REST as sensitivity analysis.
+- Edge-wise Wilcoxon tests with FDR correction; network-based statistic (NBS).
 
-#### Old Tasks
+## Requirements
 
-```
-{'Regular_Notask', 'Regular_Oddball', 'Regular_Counting', 'Irregular_Notask', 'Irregular_Oddball', 'Oddball_Noflicker'}
-```
-
-#### New Tasks
-
-```
-{'Regular_Notask', 'Regular_Oddball', 'Regular_Counting', 'Irregular_Notask', 'Irregular_Oddball', 'Noflicker_Oddball', 'RS'}
-```
-
-### Exclusions
-
-* `BW`: Excluded from `Oddball_Noflicker`.
-* `TM`: Excluded from `Regular_Notask`.
-
----
-
-## Preprocessing Setup
-
-### Run First:
-
-```matlab
-C:\Users\Asus\Desktop\40Hz_young\code\badChannelsAssignment.m
-C:\Users\Asus\Desktop\40Hz_young\code\referencesAssignment.m
-C:\Users\Asus\Desktop\40Hz_young\code\controlEpoch.m
-C:\Users\Asus\Desktop\40Hz_young\code\resetEvents.m
-```
-
----
-
-## Structure of `subjects_badChannel_new.mat`
-
-The `subjects` structure stores preprocessing info hierarchically per subject and task.
-
-### Per Subject (e.g., `subjects.EK.RegularOddball`)
-
-#### `badCH`
-
-* Bad channels removed during preprocessing.
-
-#### `refCH`
-
-* Channels used for re-referencing.
-
-#### `event` Substructure:
-
-* `flickerOnsets`, `flickerOffsets`: Raw start/end times of flicker epochs.
-* `oddballOnsets`, `oddballOffsets`: Raw start/end times of oddball epochs.
-* `newflickerOnsets`, `newflickerOffsets`: Preprocessing-adjusted flicker epochs.
-* `markers`: Binary vector of task markers.
-* `events`: Matrix with event information (time, type).
-
----
-
-## CleanData Preprocessing (`autoEEG_loop.m`)
-
-1. **Channel Selection**
-
-   * **Retained**: `{'O1', 'OZ', 'O2', 'PO7', ..., 'FP2'}`
-   * **Ignored**: `{'hEOG', 'vEOG', 'ECG', 'TRIGGER'}`
-
-2. **Filtering**
-
-   * High-pass filter: `locutoff = 0.5 Hz`
-   * Line noise removal:
-
-     * Method: `pop_cleanline`
-     * Frequency: 50 Hz
-     * Bandwidth: 2 Hz
-
-3. **Artifact Removal** (via `pop_clean_rawdata`)
-
-   * Flatline channels: > 5 seconds
-   * Burst criterion: 20
-   * Window criterion: 0.25
-
-4. **Output**
-
-   * Saved to: `../CleanData/<subject>/<taskIdentifier>`
-
----
-
-## ICAData Preprocessing (`autoEEG_loop_ICA.m`)
-
-**Tasks Included**:
-
-```
-{'RegularNoTask', 'RegularOddball', 'Counting', 'IrregularNoTask', 'IrregularOddball', 'Oddball', 'RestingState'}
-```
-
-1. **Remove Bad Channels**
-
-   * Loaded from `subjects_badChannel_new.mat`
-   * Applied with `pop_select`.
-
-2. **ICA**
-
-   * Method: `pop_runica`
-   * Parameters:
-
-     * `icatype`: `runica`
-     * `extended`: 1
-     * `rndreset`: yes
-     * `interrupt`: off
-
-3. **Component Labeling and Removal**
-
-   * `pop_iclabel`: Label components
-   * `pop_icflag`: Identify and remove artifactual components
-
-4. **Output**
-
-   * Saved to: `../ICAData/<Participant>/<Task>.mat`
-
----
-
-## Re-referencing and Interpolation (`autoEEG_loop_Filters.m`)
-
-1. **Re-referencing**
-
-   * Uses `pop_reref` with subject-specific `refCH`
-   * Original reference preserved: `keepref = 'on'`
-
-2. **Interpolation**
-
-   * Requires original `chanlocs`
-   * Performed with `pop_interp`
+MATLAB with EEGLAB and the plugins `loadcurry`, `cleanline`, `clean_rawdata` and `ICLabel`.
