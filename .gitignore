@@ -1,0 +1,13 @@
+# Participant data and identifiers: never upload
+*.mat
+*.dat
+*.ceo
+*.dap
+*.rs3
+*.set
+*.fdt
+*.zip
+subject_key*.csv
+rawData/
+CleanData*/
+ICAData*/
